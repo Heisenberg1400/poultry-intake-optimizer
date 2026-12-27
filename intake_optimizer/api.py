@@ -1,4 +1,4 @@
-"""FastAPI REST service wrapping the CP-SAT live-intake optimizer."""
+"""CP-SAT canlı kabul optimizasyon motorunu sunan FastAPI REST servisi."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,68 +18,69 @@ from .workflow import PlanningError, create_plan
 
 
 app = FastAPI(
-    title="Poultry Live-Intake Optimizer API",
+    title="Canlı Kabul Çizelgeleme ve Optimizasyon API",
     description=(
-        "Multi-objective combinatorial optimization API powered by Google OR-Tools CP-SAT "
-        "for synchronized field catching-team routing and processing-line scheduling."
+        "Google OR-Tools CP-SAT tabanlı çok amaçlı kombinatoryal optimizasyon servisi. "
+        "Saha yakalama ekiplerinin kümes rotalarını ve kesim hatlarının araç çizelgelerini "
+        "eşzamanlı olarak optimize eder ve bağımsız olarak doğrular."
     ),
     version=__version__,
 )
 
 
 class FarmSchema(BaseModel):
-    id: str = Field(..., examples=["K01"])
-    count: int = Field(..., ge=1, description="Number of trucks/trips from this farm")
-    load: int = Field(..., ge=1, description="Loading time per truck (minutes)")
-    travel: int = Field(..., ge=0, description="Transit time from farm to plant (minutes)")
-    earliest: int = Field(..., ge=0, description="Earliest loading window start (minutes)")
-    latest: int = Field(..., ge=1, description="Latest loading window completion (minutes)")
+    id: str = Field(..., examples=["K01"], description="Kümes kimliği")
+    count: int = Field(..., ge=1, description="Kümesten çıkacak toplam araç/sefer sayısı")
+    load: int = Field(..., ge=1, description="Tek araç yükleme süresi (dakika)")
+    travel: int = Field(..., ge=0, description="Kümesten tesise yol süresi (dakika)")
+    earliest: int = Field(..., ge=0, description="Yükleme penceresi en erken başlangıcı (dk)")
+    latest: int = Field(..., ge=1, description="Yükleme penceresi en geç bitişi (dk)")
 
 
 class TripSchema(BaseModel):
-    id: str = Field(..., examples=["S01"])
-    farm: str = Field(..., examples=["K01"])
-    rank: int = Field(..., ge=1, description="1-based loading order within the farm")
-    quantity: int = Field(..., ge=1, description="Number of birds in the trip")
-    weight: int = Field(..., ge=1, description="Objective priority weight")
+    id: str = Field(..., examples=["S01"], description="Benzersiz sefer kimliği")
+    farm: str = Field(..., examples=["K01"], description="Bağlı olduğu kümes kimliği")
+    rank: int = Field(..., ge=1, description="Kümes içi 1'den başlayan yükleme sırası")
+    quantity: int = Field(..., ge=1, description="Seferdeki piliç adedi")
+    weight: int = Field(..., ge=1, description="Amaç fonksiyonu öncelik ağırlığı")
 
 
 class LineSchema(BaseModel):
-    id: str = Field(..., examples=["H01"])
-    rate: int = Field(..., ge=1, description="Processing capacity (birds/hour)")
-    opening: int = Field(..., ge=0, description="Line opening time (minutes)")
-    quota: int = Field(..., ge=0, description="Shift quota (birds)")
+    id: str = Field(..., examples=["H01"], description="Kesim hattı kimliği")
+    rate: int = Field(..., ge=1, description="Saatlik kesim kapasitesi (adet/saat)")
+    opening: int = Field(..., ge=0, description="Hattın açılış dakikası")
+    quota: int = Field(..., ge=0, description="Vardiya kotası (adet)")
 
 
 class EligibilitySchema(BaseModel):
-    farm: str
-    line: str
-    allowed: int = Field(..., ge=0, le=1)
+    farm: str = Field(..., description="Kümes kimliği")
+    line: str = Field(..., description="Hat kimliği")
+    allowed: int = Field(..., ge=0, le=1, description="Uygunluk durumu (1=uygun, 0=değil)")
 
 
 class TransitionSchema(BaseModel):
-    origin: str
-    destination: str
-    minutes: int = Field(..., ge=0)
+    origin: str = Field(..., description="Önceki kümes kimliği")
+    destination: str = Field(..., description="Sonraki kümes kimliği")
+    minutes: int = Field(..., ge=0, description="Yönlü ekip geçiş süresi (dakika)")
 
 
 class StressBandSchema(BaseModel):
-    start_minute: int = Field(..., ge=0)
-    factor: int = Field(..., ge=1)
+    start_minute: int = Field(..., ge=0, description="Stres dilimi başlangıç dakikası")
+    factor: int = Field(..., ge=1, description="Dakika başına termal stres katsayısı")
 
 
 class SettingsSchema(BaseModel):
-    teams: int = Field(..., ge=1)
-    shift_end: int = Field(..., ge=0)
-    wait_limit: int = Field(..., ge=0)
-    quota_mode: Literal["hard", "soft", "off"] = "soft"
-    lambda1: int = Field(1, ge=0)
-    lambda2: int = Field(500, ge=0)
-    lambda3: int = Field(175000, ge=0)
-    lambda4: int = Field(15, ge=0)
-    epsilon: int = Field(1, ge=0)
-    time_limit: int = Field(20, ge=1)
-    workers: int = Field(2, ge=1)
+    teams: int = Field(..., ge=1, description="Kullanılabilecek azami ekip sayısı")
+    shift_end: int = Field(..., ge=0, description="Normal mesai bitiş dakikası")
+    wait_limit: int = Field(..., ge=0, description="Araç başı bekleme eşiği (dakika)")
+    quota_mode: Literal["hard", "soft", "off"] = Field("soft", description="Kota modu")
+    lambda1: int = Field(1, ge=0, description="Termal stres ağırlığı")
+    lambda2: int = Field(500, ge=0, description="Bekleme eşiği aşım ağırlığı")
+    lambda3: int = Field(175000, ge=0, description="Fazla mesai ağırlığı")
+    lambda4: int = Field(15, ge=0, description="Yumuşak kota aşım ağırlığı")
+    epsilon: int = Field(1, ge=0, description="Son kesim bitiş zamanı ağırlığı")
+    time_limit: int = Field(20, ge=1, description="Çözücü zaman sınırı (saniye)")
+    workers: int = Field(2, ge=1, description="Paralel çözücü iş parçacığı sayısı")
 
 
 class ProblemRequest(BaseModel):
@@ -131,15 +132,15 @@ def _to_domain(payload: ProblemRequest) -> Problem:
     )
 
 
-@app.get("/health", tags=["System"])
+@app.get("/health", tags=["Sistem"])
 def health() -> dict[str, str]:
-    """Service liveness and version check."""
+    """Servis canlılık ve sürüm kontrolü."""
     return {"status": "ok", "version": __version__}
 
 
-@app.post("/api/v1/optimize", response_model=OptimizeResponse, tags=["Optimization"])
+@app.post("/api/v1/optimize", response_model=OptimizeResponse, tags=["Optimizasyon"])
 def optimize_json(payload: ProblemRequest) -> dict:
-    """Solve and independently verify a live-intake scheduling problem from JSON."""
+    """JSON girdisiyle canlı kabul çizelgeleme problemini çözer ve doğrular."""
     try:
         problem = _to_domain(payload)
         result = solve(problem)
@@ -149,22 +150,22 @@ def optimize_json(payload: ProblemRequest) -> dict:
     if result["status"] not in {"OPTIMAL", "FEASIBLE"}:
         raise HTTPException(
             status_code=409,
-            detail=f"Solver did not produce a feasible schedule (status={result['status']}).",
+            detail=f"Çözücü uygun bir çizelge üretemedi (durum={result['status']}).",
         )
     verify(problem, result)
     return result
 
 
-@app.post("/api/v1/optimize/excel", tags=["Optimization"])
+@app.post("/api/v1/optimize/excel", tags=["Optimizasyon"])
 async def optimize_excel(
-    file: UploadFile = File(..., description="Input Excel workbook (.xlsx)"),
+    file: UploadFile = File(..., description="Girdi Excel çalışma kitabı (.xlsx)"),
     output_format: Literal["json", "excel"] = Query(
-        "json", description="Return verified JSON result or downloadable Excel plan"
+        "json", description="Doğrulanmış JSON sonuç veya indirilebilir Excel planı döndürür"
     ),
 ):
-    """Upload an Excel workbook (.xlsx), solve, verify, and return JSON or Excel output."""
+    """Excel dosyası (.xlsx) yükler, çözer, doğrular ve JSON ya da Excel çıktısı döndürür."""
     if not file.filename or not file.filename.lower().endswith(".xlsx"):
-        raise HTTPException(status_code=422, detail="Uploaded file must be an .xlsx workbook.")
+        raise HTTPException(status_code=422, detail="Yüklenen dosya .xlsx uzantılı olmalıdır.")
 
     content = await file.read()
     if output_format == "json":
@@ -179,7 +180,7 @@ async def optimize_excel(
             if result["status"] not in {"OPTIMAL", "FEASIBLE"}:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Solver did not produce a feasible schedule (status={result['status']}).",
+                    detail=f"Çözücü uygun bir çizelge üretemedi (durum={result['status']}).",
                 )
             verify(problem, result)
             return result

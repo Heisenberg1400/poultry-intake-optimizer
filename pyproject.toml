@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "poultry-intake-optimizer"
 version = "3.2.0"
-description = "Multi-objective combinatorial optimizer for live-intake routing and processing-line scheduling (OR-Tools CP-SAT + FastAPI)."
+description = "Canlı kabul operasyonları için OR-Tools CP-SAT ve FastAPI tabanlı çok amaçlı rotalama ve çizelgeleme optimizasyonu."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"

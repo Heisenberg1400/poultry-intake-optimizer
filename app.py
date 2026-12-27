@@ -1,4 +1,4 @@
-"""CLI and desktop entry point for the Poultry Intake Optimizer."""
+"""Canlı kabul optimizasyon uygulamasının komut satırı (CLI) ve masaüstü giriş noktası."""
 
 import argparse
 import sys
@@ -7,18 +7,18 @@ from pathlib import Path
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Poultry Live-Intake Scheduling & Routing Optimizer (OR-Tools CP-SAT)"
+        description="Canlı Kabul Çizelgeleme ve Rotalama Optimizasyonu (OR-Tools CP-SAT)"
     )
-    parser.add_argument("girdi", nargs="?", type=Path, help="Input Excel workbook (.xlsx)")
-    parser.add_argument("-o", "--output", type=Path, help="Output Excel plan (.xlsx)")
+    parser.add_argument("girdi", nargs="?", type=Path, help="Girdi Excel dosyası (.xlsx)")
+    parser.add_argument("-o", "--output", type=Path, help="Çıktı Excel plan dosyası (.xlsx)")
     parser.add_argument(
         "--chart",
         type=Path,
-        help="Optional path to save a Gantt chart visualization (.png)",
+        help="İsteğe bağlı Gantt şeması çıktı yolu (.png)",
     )
     args = parser.parse_args(argv)
     if args.girdi is None and (args.output is not None or args.chart is not None):
-        parser.error("An input Excel file is required when using -o or --chart.")
+        parser.error("-o veya --chart kullanıldığında girdi Excel dosyası gereklidir.")
     try:
         if args.girdi is None:
             from intake_optimizer.gui import run
@@ -37,7 +37,7 @@ def main(argv=None):
 
             problem = read_problem(args.girdi)
             save_gantt_chart(problem, plan, args.chart)
-            print(f"Gantt chart saved: {args.chart.resolve()}")
+            print(f"Gantt şeması kaydedildi: {args.chart.resolve()}")
         print(f"{plan['status']} | Amaç = {plan['objective']} | {target.resolve()}")
         return 0
     except ImportError as exc:

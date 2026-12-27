@@ -1,64 +1,62 @@
-# Poultry Live-Intake Scheduling & Routing Optimizer
+# Canlı Kabul Çizelgeleme ve Rotalama Optimizasyonu
 
 [![CI](https://github.com/Heisenberg1400/poultry-intake-optimizer/actions/workflows/ci.yml/badge.svg)](https://github.com/Heisenberg1400/poultry-intake-optimizer/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![OR-Tools CP-SAT](https://img.shields.io/badge/solver-OR--Tools%20CP--SAT-0F9D58)](https://developers.google.com/optimization)
+[![OR-Tools CP-SAT](https://img.shields.io/badge/çözücü-OR--Tools%20CP--SAT-0F9D58)](https://developers.google.com/optimization)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Docker](https://img.shields.io/badge/container-Docker-2496ED?logo=docker&logoColor=white)](Dockerfile)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Docker](https://img.shields.io/badge/konteyner-Docker-2496ED?logo=docker&logoColor=white)](Dockerfile)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-blue.svg)](LICENSE)
 
-> 🇹🇷 [Türkçe Dokümantasyon (README.tr.md)](README.tr.md)
+Canlı kanatlı kabul operasyonlarında **saha yakalama ekiplerinin kümes rotalarını** ve **tesis kesim hatlarının araç çizelgelerini** tek bir matematiksel modelde eşzamanlı olarak optimize eden, **Google OR-Tools CP-SAT** tabanlı uçtan uca bir kombinatoryal optimizasyon motorudur.
 
-An end-to-end **combinatorial optimization engine** powered by **Google OR-Tools CP-SAT** that jointly optimizes **field catching-team routing** and **plant processing-line scheduling** for live poultry intake operations.
-
-It ships with four interfaces over the same verified core engine:
-- **FastAPI REST API** (`/api/v1/optimize`, `/api/v1/optimize/excel`, interactive Swagger UI at `/docs`)
-- **CLI** (`app.py`) with automated **Gantt chart** export
-- **Offline Desktop GUI** (Tkinter with Windows drag-and-drop)
-- **Extensible Python API** (`extra_constraints` hook for custom resource limits such as yard parking capacity)
+Aynı doğrulanmış çekirdek motor üzerinde dört farklı kullanım arayüzü sunar:
+- **FastAPI REST API** (`/api/v1/optimize`, `/api/v1/optimize/excel`, etkileşimli Swagger `/docs`)
+- **Komut Satırı (CLI)** (`app.py`) ve otomatik **Gantt şeması** (`.png`) çıktısı
+- **Çevrimdışı Masaüstü Arayüzü** (Tkinter + Windows sürükle-bırak desteği)
+- **Genişletilebilir Python API** (`extra_constraints` ile park kapasitesi gibi özel kaynak kısıtları)
 
 ---
 
-## Sample Optimized Schedule
+## Örnek Optimizasyon Çıktısı
 
-Running the solver on `samples/sample_input.xlsx` (3 farms, 7 trips, 19,600 birds, 2 processing lines, 2 field teams) proves an **OPTIMAL** schedule in under 0.1 seconds:
+`samples/sample_input.xlsx` sentetik veri seti (3 kümes, 7 sefer, 19.600 piliç, 2 kesim hattı, 2 saha ekibi) üzerinde çözücü **0,1 saniyenin altında** kanıtlanmış **OPTİMUM** planı bulur:
 
-![Sample Optimized Schedule Gantt Chart](docs/sample_schedule_gantt.png)
+![Örnek Optimizasyon Gantt Şeması](docs/sample_schedule_gantt.png)
 
-| Metric | Optimal Result |
+| Gösterge | Optimum Sonuç |
 | --- | --- |
-| Solver Status | `OPTIMAL` |
-| Objective Score | `367,212` |
-| Makespan (Final Completion) | `112 min` (0 min overtime) |
-| Total Gate Waiting | `48 truck-min` |
-| Soft Quota Excess (`H02`) | `5,300 birds` |
+| Çözüm Durumu | `OPTIMAL` (Kanıtlanmış en iyi plan) |
+| Amaç Değeri | `367.212 puan` |
+| Son Kesim Bitişi (Makespan) | `112 dk` (`0 dk` fazla mesai) |
+| Toplam Kapı Beklemesi | `48 araç-dk` |
+| Yumuşak Kota Aşımı (`H02`) | `5.300 adet` |
 
 ---
 
-## Architecture
+## Sistem Mimarisi
 
 ```mermaid
 flowchart LR
-    A["Excel (.xlsx) / JSON / GUI"] --> B["Domain Validation\n(domain.py)"]
-    B --> C["CP-SAT Solver Engine\n(solver.py)\n• Multiple Circuit Routing\n• No-Overlap Line Scheduling\n• Piecewise-Linear Thermal Stress"]
-    C --> D["Independent Solution Verifier\n(verify.py)"]
-    D --> E["Excel Report\n(excel.py)"]
-    D --> F["Gantt Chart PNG\n(visualize.py)"]
-    D --> G["FastAPI JSON / File Response\n(api.py)"]
+    A["Excel (.xlsx) / JSON / Masaüstü GUI"] --> B["Alan Doğrulaması\n(domain.py)"]
+    B --> C["CP-SAT Optimizasyon Motoru\n(solver.py)\n• Çoklu Ekip Rotalama\n• Çakışmasız Hat Çizelgeleme\n• Parçalı Doğrusal Termal Stres"]
+    C --> D["Bağımsız Plan Denetçisi\n(verify.py)"]
+    D --> E["Excel Raporu\n(excel.py)"]
+    D --> F["Gantt Şeması PNG\n(visualize.py)"]
+    D --> G["FastAPI JSON / Dosya Yanıtı\n(api.py)"]
 ```
 
-### Key Engineering Highlights
-- **Joint Routing + Scheduling Formulation:** Uses `add_multiple_circuit` with depot arcs and window-pruned directed transitions for catching teams, coupled with `new_optional_interval_var` + `add_no_overlap` for processing lines (avoiding quadratic Big-M pairwise precedence variables).
-- **Exact Piecewise-Linear Thermal Stress:** Models time-varying ambient heat stress across waiting intervals using cumulative breakpoint interpolation with zero floating-point rounding error.
-- **Multi-Objective Optimization:** Minimizes a weighted combination of thermal stress ($\lambda_1$), gate-wait threshold excess ($\lambda_2$), shift overtime ($\lambda_3$), soft line-quota excess ($\lambda_4$), and makespan ($\varepsilon$), supporting `hard`, `soft`, and `off` quota modes.
-- **Independent Verification Gate:** Every feasible/optimal schedule is independently audited from scratch by `verify.py` (checking routes, transition lags, time windows, line overlaps, stress integration, and exact objective recomputation) before any report or API response is emitted.
-- **Plugin Constraint Hook:** Inject custom CP-SAT constraints (e.g., cumulative yard parking limits) via `solve(problem, extra_constraints=(...,))` without modifying the core solver.
+### Öne Çıkan Mühendislik Özellikleri
+- **Eşzamanlı Rotalama + Çizelgeleme:** Saha ekipleri için yapay depo merkezli ve zaman penceresiyle budanmış yönlü geçişlere sahip `add_multiple_circuit` modeli; kesim hatları içinse karesel Big-M değişkeni gerektirmeyen `new_optional_interval_var` + `add_no_overlap` kısıtları kullanılır.
+- **Kesin Parçalı Doğrusal Termal Stres:** Saatlere göre değişen ortam ısı stresi, bekleme aralıkları boyunca kümülatif kırılım noktalarıyla kayan nokta yuvarlama hatası olmadan tam sayı olarak hesaplanır.
+- **Çok Amaçlı Optimizasyon:** Ağırlıklı termal stres ($\lambda_1$), bekleme eşiği aşımı ($\lambda_2$), fazla mesai ($\lambda_3$), yumuşak hat kotası aşımı ($\lambda_4$) ve son kesim bitişi ($\varepsilon$) tek bir amaç fonksiyonunda en aza indirilir; `hard`, `soft` ve `off` kota modları desteklenir.
+- **Çözücüden Bağımsız Doğrulama Kapısı:** `verify.py`, çözücünün ürettiği her uygun/optimum planı rapor veya API yanıtı dönmeden önce sıfırdan yeniden hesaplayarak rotaları, geçiş sürelerini, zaman pencerelerini, hat çakışmalarını ve amaç puanını denetler.
+- **Eklenti Kısıt Mimarisi:** Çekirdek çözücüye dokunmadan `solve(problem, extra_constraints=(...,))` ile özel CP-SAT kısıtları (ör. tesis içi kümülatif park yeri sınırı) eklenebilir.
 
 ---
 
-## Quick Start
+## Hızlı Başlangıç
 
-### 1. Install
+### 1. Kurulum
 
 ```bash
 git clone https://github.com/Heisenberg1400/poultry-intake-optimizer.git
@@ -66,35 +64,35 @@ cd poultry-intake-optimizer
 pip install -e ".[api,viz,dev]"
 ```
 
-### 2. Run via CLI (Excel + Gantt Chart)
+### 2. Komut Satırından Çalıştırma (Excel + Gantt Şeması)
 
 ```bash
-python app.py samples/sample_input.xlsx -o plan.xlsx --chart schedule.png
+python app.py samples/sample_input.xlsx -o plan.xlsx --chart cizelge.png
 ```
 
-### 3. Run the FastAPI Service
+### 3. FastAPI Servisini Başlatma
 
 ```bash
 uvicorn intake_optimizer.api:app --reload
 ```
 
-Open interactive API documentation at `http://127.0.0.1:8000/docs`.
+Etkileşimli API dokümantasyonu (Swagger UI): `http://127.0.0.1:8000/docs`
 
-Example Excel upload via `curl`:
+`curl` ile örnek Excel yükleme isteği:
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/api/v1/optimize/excel?output_format=json" \
   -F "file=@samples/sample_input.xlsx"
 ```
 
-### 4. Run with Docker
+### 4. Docker ile Çalıştırma
 
 ```bash
 docker build -t poultry-intake-optimizer .
 docker run -p 8000:8000 poultry-intake-optimizer
 ```
 
-### 5. Run Desktop GUI (Windows / Local Tk)
+### 5. Masaüstü Arayüzü (Windows / Yerel Tk)
 
 ```bash
 python app.py
@@ -102,53 +100,53 @@ python app.py
 
 ---
 
-## Extending the Model in Python
+## Python ile Özel Kısıt Ekleme Örneği
 
 ```python
 from intake_optimizer import ConstraintContext, solve
 from intake_optimizer.excel import read_problem
 
-def yard_parking_limit(model, ctx: ConstraintContext, capacity: int = 3):
-    waits = []
-    for trip in ctx.problem.trips:
-        wait = model.new_int_var(0, ctx.horizon, f"park_wait_{trip.id}")
-        interval = model.new_interval_var(
-            ctx.arrivals[trip.id], wait, ctx.entries[trip.id], f"park_{trip.id}"
+def park_kapasitesi_kisiti(model, ctx: ConstraintContext, kapasite: int = 3):
+    beklemeler = []
+    for sefer in ctx.problem.trips:
+        sure = model.new_int_var(0, ctx.horizon, f"park_suresi_{sefer.id}")
+        aralik = model.new_interval_var(
+            ctx.arrivals[sefer.id], sure, ctx.entries[sefer.id], f"park_{sefer.id}"
         )
-        waits.append(interval)
-    model.add_cumulative(waits, [1] * len(waits), capacity)
+        beklemeler.append(aralik)
+    model.add_cumulative(beklemeler, [1] * len(beklemeler), kapasite)
 
 problem = read_problem("samples/sample_input.xlsx")
-result = solve(problem, extra_constraints=[yard_parking_limit])
-print(result["status"], result["objective"])
+sonuc = solve(problem, extra_constraints=[park_kapasitesi_kisiti])
+print(sonuc["status"], sonuc["objective"])
 ```
 
 ---
 
-## Project Structure
+## Proje Yapısı
 
 ```text
 poultry-intake-optimizer/
 ├── intake_optimizer/
-│   ├── domain.py        # Immutable data contract, horizon bounds & pre-checks
-│   ├── solver.py        # OR-Tools CP-SAT routing & scheduling model
-│   ├── verify.py        # Solver-independent schedule & objective auditor
-│   ├── excel.py         # Strict Excel workbook reader & atomic report writer
-│   ├── workflow.py      # End-to-end orchestration pipeline
-│   ├── api.py           # FastAPI REST service (JSON & Excel endpoints)
-│   ├── visualize.py     # Two-panel Matplotlib Gantt chart generator
-│   ├── gui.py           # Offline Tkinter desktop interface
-│   └── win_drop.py      # Native Windows WM_DROPFILES drag-and-drop support
+│   ├── domain.py        # Veri sözleşmesi, zaman ufku sınırları ve ön doğrulama
+│   ├── solver.py        # OR-Tools CP-SAT rotalama ve çizelgeleme motoru
+│   ├── verify.py        # Çözücüden bağımsız çizelge ve amaç denetçisi
+│   ├── excel.py         # Excel girdi okuyucu ve atomik çıktı raporlayıcı
+│   ├── workflow.py      # Uçtan uca planlama iş akışı
+│   ├── api.py           # FastAPI REST servisi (JSON ve Excel uç noktaları)
+│   ├── visualize.py     # İki panelli Matplotlib Gantt şeması üretici
+│   ├── gui.py           # Çevrimdışı Tkinter masaüstü arayüzü
+│   └── win_drop.py      # Windows WM_DROPFILES sürükle-bırak desteği
 ├── samples/
 │   ├── sample_input.xlsx
 │   └── sample_plan.xlsx
 ├── docs/
 │   └── sample_schedule_gantt.png
 ├── tests/
-│   ├── test_scheduling.py   # Exact optimum vs brute-force enumeration & edge cases
-│   ├── test_extension.py    # Custom cumulative constraint plugin tests
-│   ├── test_workflow.py     # Excel round-trip & atomic write safety tests
-│   └── test_api_and_viz.py  # FastAPI & Gantt visualization tests
+│   ├── test_scheduling.py   # Tam tarama (brute-force) ile global optimum doğrulaması
+│   ├── test_extension.py    # Özel kümülatif kısıt eklentisi testleri
+│   ├── test_workflow.py     # Excel uçtan uca ve atomik yazma koruma testleri
+│   └── test_api_and_viz.py  # FastAPI uç nokta ve Gantt görselleştirme testleri
 ├── app.py
 ├── Dockerfile
 ├── pyproject.toml
@@ -157,17 +155,17 @@ poultry-intake-optimizer/
 
 ---
 
-## Running Tests & Linting
+## Testler ve Kod Kalitesi
 
 ```bash
 pytest
 ruff check intake_optimizer tests app.py
 ```
 
-The regression suite includes an **exact brute-force enumeration check** verifying that the CP-SAT solver matches the provable global optimum, corruption tests for `verify.py`, atomic Excel overwrite protection, custom constraint injection, and FastAPI endpoint tests.
+Regresyon test paketi; CP-SAT çözümünün kanıtlanabilir global optimumla birebir eşleştiğini doğrulayan **tam tarama (brute-force enumeration)** testi, `verify.py` bozulma testleri, atomik Excel yazma koruması, özel kısıt enjeksiyonu ve FastAPI uç nokta testlerini içerir.
 
 ---
 
-## License
+## Lisans
 
-Released under the [MIT License](LICENSE). All included datasets in `samples/` are 100% synthetic.
+[MIT Lisansı](LICENSE) kapsamında yayımlanmıştır. `samples/` klasöründeki tüm veriler tamamen sentetiktir.

@@ -1,4 +1,4 @@
-"""Gantt chart visualization for verified live-intake schedules."""
+"""Doğrulanmış canlı kabul çizelgeleri için Gantt şeması görselleştirme modülü."""
 
 from pathlib import Path
 
@@ -12,21 +12,21 @@ from .domain import Problem
 
 
 _PALETTE = [
-    "#2563EB",  # Blue
-    "#0D9488",  # Teal
-    "#7C3AED",  # Violet
-    "#EA580C",  # Orange
-    "#DB2777",  # Pink
-    "#059669",  # Emerald
-    "#4F46E5",  # Indigo
-    "#D97706",  # Amber
+    "#2563EB",  # Mavi
+    "#0D9488",  # Turkuaz
+    "#7C3AED",  # Mor
+    "#EA580C",  # Turuncu
+    "#DB2777",  # Pembe
+    "#059669",  # Zümrüt
+    "#4F46E5",  # İndigo
+    "#D97706",  # Kehribar
 ]
 
 
 def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) -> Path:
-    """Render a two-panel Gantt chart (Processing Lines + Field Teams) to PNG."""
+    """İki panelli (Kesim Hatları + Saha Ekipleri) Gantt şemasını PNG olarak kaydeder."""
     if result["status"] not in {"OPTIMAL", "FEASIBLE"}:
-        raise ValueError("Cannot plot Gantt chart without a feasible or optimal solution.")
+        raise ValueError("Uygun veya optimum çözüm olmadan Gantt şeması oluşturulamaz.")
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +40,7 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
     routes = result["routes"]
     total_wait = sum(t["wait"] for t in result["trips"].values())
     totals = result["totals"]
+    status_label = "OPTİMUM" if result["status"] == "OPTIMAL" else "UYGUN ÇÖZÜM"
 
     fig, (ax_lines, ax_teams) = plt.subplots(
         2,
@@ -50,14 +51,14 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
     )
     fig.patch.set_facecolor("#FFFFFF")
 
-    # --- Top Panel: Processing Lines & Gate Waiting ---
+    # --- Üst Panel: Kesim Hatları ve Kapı Beklemeleri ---
     line_y = {line.id: idx for idx, line in enumerate(lines)}
     for trip in problem.trips:
         rec = result["trips"][trip.id]
         y = line_y[rec["line"]]
         color = farm_colors[trip.farm]
 
-        # Gate wait strip (arrival -> start), drawn cleanly beneath the processing bar
+        # Kapı bekleme şeridi (varış -> kesime giriş)
         if rec["wait"] > 0:
             ax_lines.barh(
                 y - 0.34,
@@ -72,7 +73,7 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
                 zorder=2,
             )
 
-        # Processing bar (start -> end)
+        # Kesim çubuğu (başlangıç -> bitiş)
         span = rec["end"] - rec["start"]
         ax_lines.barh(
             y + 0.04,
@@ -102,16 +103,16 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
         color="#DC2626",
         linestyle="--",
         linewidth=1.4,
-        label=f"Shift end ({problem.settings.shift_end} min)",
+        label=f"Mesai bitişi ({problem.settings.shift_end} dk)",
     )
     ax_lines.set_yticks(range(len(lines)))
-    ax_lines.set_yticklabels([f"{l.id}\n({l.rate:,}/h)" for l in lines], fontsize=9.5)
-    ax_lines.set_title("Processing Lines & Gate Waiting", fontsize=11, fontweight="bold", loc="left")
+    ax_lines.set_yticklabels([f"{l.id}\n({l.rate:,}/sa)" for l in lines], fontsize=9.5)
+    ax_lines.set_title("Kesim Hatları ve Kapı Beklemeleri", fontsize=11, fontweight="bold", loc="left")
     ax_lines.grid(axis="x", linestyle=":", alpha=0.5)
     ax_lines.spines["top"].set_visible(False)
     ax_lines.spines["right"].set_visible(False)
 
-    # --- Bottom Panel: Field Team Routes ---
+    # --- Alt Panel: Saha Ekip Rotaları ---
     for team_idx, route in enumerate(routes):
         for farm_id in route:
             farm = farms[farm_id]
@@ -130,7 +131,7 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
             ax_teams.text(
                 start + load_span / 2,
                 team_idx,
-                f"{farm_id} ({farm.count}x{farm.load}m)",
+                f"{farm_id} ({farm.count}x{farm.load} dk)",
                 ha="center",
                 va="center",
                 color="#FFFFFF",
@@ -141,28 +142,28 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
     ax_teams.set_xlim(left=0)
     ax_teams.axvline(problem.settings.shift_end, color="#DC2626", linestyle="--", linewidth=1.4)
     ax_teams.set_yticks(range(len(routes)))
-    ax_teams.set_yticklabels([f"Team {i + 1}" for i in range(len(routes))], fontsize=9.5)
-    ax_teams.set_xlabel("Time from Operation Start (minutes)", fontsize=10, fontweight="bold")
-    ax_teams.set_title("Field Catching Team Routes", fontsize=11, fontweight="bold", loc="left")
+    ax_teams.set_yticklabels([f"Ekip {i + 1}" for i in range(len(routes))], fontsize=9.5)
+    ax_teams.set_xlabel("Operasyon Başlangıcından İtibaren Süre (dakika)", fontsize=10, fontweight="bold")
+    ax_teams.set_title("Saha Yakalama Ekibi Rotaları", fontsize=11, fontweight="bold", loc="left")
     ax_teams.grid(axis="x", linestyle=":", alpha=0.5)
     ax_teams.spines["top"].set_visible(False)
     ax_teams.spines["right"].set_visible(False)
 
-    # Legend
+    # Gösterge (Legend)
     handles = [
-        mpatches.Patch(color=farm_colors[f.id], label=f"Farm {f.id}") for f in problem.farms
+        mpatches.Patch(color=farm_colors[f.id], label=f"Kümes {f.id}") for f in problem.farms
     ]
     handles.append(
         mpatches.Patch(
             facecolor="#F59E0B",
-            alpha=0.35,
+            alpha=0.55,
             edgecolor="#B45309",
             hatch="///",
-            label="Gate wait",
+            label="Kapı beklemesi",
         )
     )
     handles.append(
-        plt.Line2D([0], [0], color="#DC2626", linestyle="--", linewidth=1.4, label="Shift end")
+        plt.Line2D([0], [0], color="#DC2626", linestyle="--", linewidth=1.4, label="Mesai bitişi")
     )
     fig.legend(
         handles=handles,
@@ -174,9 +175,9 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
     )
 
     fig.suptitle(
-        f"Live-Intake Optimal Schedule ({result['status']})\n"
-        f"Objective: {result['objective']:,}  |  Makespan: {totals['makespan']} min  |  "
-        f"Gate Wait: {total_wait} truck-min  |  Overtime: {totals['overtime']} min",
+        f"Canlı Kabul Optimizasyon Çizelgesi ({status_label})\n"
+        f"Amaç: {result['objective']:,}  |  Son Bitiş: {totals['makespan']} dk  |  "
+        f"Kapı Beklemesi: {total_wait} araç-dk  |  Fazla Mesai: {totals['overtime']} dk",
         fontsize=10.5,
         fontweight="bold",
         y=0.98,
