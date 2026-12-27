@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+
 class PlanningError(Exception):
     """Çözücü bir operasyon planı döndüremedi."""
 

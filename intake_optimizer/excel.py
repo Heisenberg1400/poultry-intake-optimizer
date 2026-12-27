@@ -13,7 +13,6 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from .domain import Farm, Line, Problem, Settings, Trip, horizon, validate
 
-
 HEADERS = {
     "Ayarlar": ("anahtar", "deger"),
     "Kumesler": ("kumes", "arac_sayisi", "dolum_dk", "yol_dk", "erken_dk", "gec_dk"),

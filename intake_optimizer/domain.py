@@ -65,7 +65,7 @@ def duration(quantity: int, rate: int) -> int:
 def horizon(problem: Problem) -> int:
     """Geçerli girdilerde, tüm işler sırayla görülse bile yeterli olan ufuk."""
     slowest_rate = {
-        f.id: min(l.rate for l in problem.lines if problem.allowed[f.id, l.id])
+        f.id: min(line.rate for line in problem.lines if problem.allowed[f.id, line.id])
         for f in problem.farms
     }
     last_release = max(f.latest + f.travel for f in problem.farms)
@@ -104,10 +104,10 @@ def _matrices(problem: Problem, farms: set[str], lines: set[str]) -> None:
             raise ValueError(f"Uygunluk tablosunda tanımsız kümes/hat çifti: {key}")
         _integer(value, f"Uygunluk {key}", 0, 1)
     for f in problem.farms:
-        for l in problem.lines:
-            if (f.id, l.id) not in problem.allowed:
-                raise ValueError(f"Uygunluk tablosunda {f.id} → {l.id} eksik.")
-        if not any(problem.allowed[f.id, l.id] for l in problem.lines):
+        for line in problem.lines:
+            if (f.id, line.id) not in problem.allowed:
+                raise ValueError(f"Uygunluk tablosunda {f.id} → {line.id} eksik.")
+        if not any(problem.allowed[f.id, line.id] for line in problem.lines):
             raise ValueError(f"{f.id} kümesine uygun kesim hattı yok.")
     for key, value in problem.transitions.items():
         if (not isinstance(key, tuple) or len(key) != 2
@@ -121,12 +121,12 @@ def _matrices(problem: Problem, farms: set[str], lines: set[str]) -> None:
 
 
 def _quota_checks(problem: Problem) -> None:
-    if sum(t.quantity for t in problem.trips) > sum(l.quota for l in problem.lines):
+    if sum(t.quantity for t in problem.trips) > sum(line.quota for line in problem.lines):
         raise ValueError("Sert kota: toplam piliç sayısı hat kotalarının toplamını aşıyor.")
     mandatory = Counter()
     for trip in problem.trips:
-        possible = [l for l in problem.lines
-                    if problem.allowed[trip.farm, l.id] and l.quota >= trip.quantity]
+        possible = [line for line in problem.lines
+                    if problem.allowed[trip.farm, line.id] and line.quota >= trip.quantity]
         if not possible:
             raise ValueError(f"Sert kota: {trip.id} seferi uygun hatların hiçbirine sığmıyor.")
         if len(possible) == 1:
@@ -154,7 +154,7 @@ def _numeric_bounds(problem: Problem) -> None:
              + s.lambda3 * end + s.epsilon * end)
     if s.quota_mode == "soft":
         # Account for all independent excess variable domains in the objective.
-        upper += s.lambda4 * sum(max(0, total_quantity - l.quota) for l in problem.lines)
+        upper += s.lambda4 * sum(max(0, total_quantity - line.quota) for line in problem.lines)
     if upper > _DOMAIN_MAX:
         raise ValueError("Amaç fonksiyonunun üst sınırı CP-SAT tam sayı aralığını "
                          "aşıyor. Stres ölçeğini veya amaç katsayılarını küçültün.")
@@ -181,10 +181,10 @@ def validate(problem: Problem) -> None:
         _integer(f.latest, f"{f.id} en geç bitiş")
         if f.latest - f.earliest < f.count * f.load:
             raise ValueError(f"{f.id} yükleme penceresi yetersiz. {f.count * f.load} dk gerekli.")
-    for l in problem.lines:
-        _integer(l.rate, f"{l.id} saatlik kapasite", 1)
-        _integer(l.quota, f"{l.id} vardiya kotası")
-        _integer(l.opening, f"{l.id} açılış zamanı")
+    for line in problem.lines:
+        _integer(line.rate, f"{line.id} saatlik kapasite", 1)
+        _integer(line.quota, f"{line.id} vardiya kotası")
+        _integer(line.opening, f"{line.id} açılış zamanı")
     ranks = defaultdict(set)
     for t in problem.trips:
         if t.farm not in farms:

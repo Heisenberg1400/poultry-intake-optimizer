@@ -1,13 +1,12 @@
 """Çalışma kitabından rapora giden uygulama akışı."""
 
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from openpyxl import load_workbook
 
 from intake_optimizer.workflow import create_plan
-
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "samples" / "sample_input.xlsx"
 

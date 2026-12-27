@@ -1,13 +1,12 @@
 """Tests for the FastAPI REST service and Gantt chart visualizer."""
 
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from intake_optimizer.excel import read_problem
 from intake_optimizer.solver import solve
 from intake_optimizer.visualize import save_gantt_chart
-
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "samples" / "sample_input.xlsx"
 
@@ -28,6 +27,7 @@ class ApiTests(unittest.TestCase):
     def setUpClass(cls):
         try:
             from fastapi.testclient import TestClient
+
             from intake_optimizer.api import app
         except ImportError as exc:
             raise unittest.SkipTest(f"FastAPI/TestClient not installed: {exc}") from exc

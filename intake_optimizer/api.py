@@ -16,7 +16,6 @@ from .solver import solve
 from .verify import verify
 from .workflow import PlanningError, create_plan
 
-
 app = FastAPI(
     title="Canlı Kabul Çizelgeleme ve Optimizasyon API",
     description=(
@@ -124,7 +123,7 @@ def _to_domain(payload: ProblemRequest) -> Problem:
     return Problem(
         farms=tuple(Farm(**f.model_dump()) for f in payload.farms),
         trips=tuple(Trip(**t.model_dump()) for t in payload.trips),
-        lines=tuple(Line(**l.model_dump()) for l in payload.lines),
+        lines=tuple(Line(**line.model_dump()) for line in payload.lines),
         allowed={(e.farm, e.line): e.allowed for e in payload.allowed},
         transitions={(tr.origin, tr.destination): tr.minutes for tr in payload.transitions},
         stress=tuple((b.start_minute, b.factor) for b in payload.stress),

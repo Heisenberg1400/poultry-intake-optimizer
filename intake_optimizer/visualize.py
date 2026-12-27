@@ -10,7 +10,6 @@ import matplotlib.pyplot as plt
 
 from .domain import Problem
 
-
 _PALETTE = [
     "#2563EB",  # Mavi
     "#0D9488",  # Turkuaz
@@ -106,7 +105,7 @@ def save_gantt_chart(problem: Problem, result: dict, output_path: str | Path) ->
         label=f"Mesai bitişi ({problem.settings.shift_end} dk)",
     )
     ax_lines.set_yticks(range(len(lines)))
-    ax_lines.set_yticklabels([f"{l.id}\n({l.rate:,}/sa)" for l in lines], fontsize=9.5)
+    ax_lines.set_yticklabels([f"{line.id}\n({line.rate:,}/sa)" for line in lines], fontsize=9.5)
     ax_lines.set_title("Kesim Hatları ve Kapı Beklemeleri", fontsize=11, fontweight="bold", loc="left")
     ax_lines.grid(axis="x", linestyle=":", alpha=0.5)
     ax_lines.spines["top"].set_visible(False)

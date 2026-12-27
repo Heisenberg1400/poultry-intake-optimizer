@@ -1,9 +1,9 @@
 """Klasik Windows görünümlü çevrimdışı planlama arayüzü."""
 
+import tkinter as tk
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .win_drop import enable_drop
